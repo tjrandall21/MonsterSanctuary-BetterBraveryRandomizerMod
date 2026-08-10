@@ -494,7 +494,10 @@ namespace BetterRandomizerMod
         private void PlayerController_Clear(On.PlayerController.orig_Clear orig, PlayerController self)
         {
             orig(self);
-            self.Difficulty = EDifficulty.Master;
+            if (startOnMaster.Value)
+            {
+                self.Difficulty = EDifficulty.Master;
+            }
         }
 
         private void CombatController_GrantReward(On.CombatController.orig_GrantReward orig, CombatController self)
@@ -843,7 +846,6 @@ namespace BetterRandomizerMod
                 randomizeMonsterSkillTrees(monster);
                 randomizeMonsterShiftSkills(monster);
                 //randomizeMonsterChampionSkills(monster);
-                addLootIfMissing(monster);
             });
             
             Debug.Log("Random number: " + UnityEngine.Random.Range(0, 100000));
@@ -916,39 +918,6 @@ namespace BetterRandomizerMod
                     skillManager.LearnSkill(skill.Skill.gameObject);
                     learnableSkills.Remove(skill);
                 }
-            }
-        }
-
-        public void addLootIfMissing(GameObject monster)
-        {
-            if (!randomizeSkills.Value)
-            {
-                return;
-            }
-            Monster monsterComponent = monster.GetComponent<Monster>();
-            if (!monsterComponent.RewardsCommon.Any())
-            {
-                GameObject item = referenceables["loot"].FirstOrDefault((GameObject gameObject3) => gameObject3.name == "SmokeBomb");
-                GameObject item2 = referenceables["loot"].FirstOrDefault((GameObject gameObject3) => gameObject3.name == "SmallPotion");
-                GameObject item3 = referenceables["loot"].FindAll((GameObject gameObject3) => gameObject3.GetComponent<Food>() != null)[UnityEngine.Random.Range(0, referenceables["loot"].FindAll((GameObject gameObject3) => gameObject3.GetComponent<Food>() != null).Count)];
-                monsterComponent.RewardsCommon.Add(item);
-                monsterComponent.RewardsCommon.Add(item2);
-                monsterComponent.RewardsCommon.Add(item3);
-            }
-            if (!monsterComponent.RewardsRare.Any())
-            {
-                GameObject gameObject = referenceables["loot"].FirstOrDefault((GameObject gameObject3) => (gameObject3.GetComponent<Egg>() != null && gameObject3.GetComponent<Egg>().Monster.GetComponent<Monster>().OriginalMonsterName == monsterComponent.OriginalMonsterName) ? true : false);
-                GameObject gameObject2 = referenceables["loot"].FirstOrDefault((GameObject gameObject3) => (gameObject3.GetComponent<Catalyst>() != null && gameObject3.GetComponent<Catalyst>().BaseMonster.GetComponent<Monster>().OriginalMonsterName == monsterComponent.OriginalMonsterName) ? true : false);
-                if (gameObject != null)
-                {
-                    monsterComponent.RewardsRare.Add(gameObject);
-                }
-                if (gameObject2 != null)
-                {
-                    monsterComponent.RewardsRare.Add(gameObject2);
-                }
-                GameObject item4 = referenceables["loot"].FirstOrDefault((GameObject gameObject3) => gameObject3.name == "LevelBadge");
-                monsterComponent.RewardsRare.Add(item4);
             }
         }
 
