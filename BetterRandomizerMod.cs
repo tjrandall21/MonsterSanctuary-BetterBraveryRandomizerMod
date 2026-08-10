@@ -13,7 +13,7 @@ using eradev.monstersanctuary.ModsMenuNS;
 using eradev.monstersanctuary.ModsMenuNS.Extensions;
 using System.Reflection;
 
-namespace BetterBraveryRandomizerMod
+namespace BetterRandomizerMod
 {
     
     public enum RandomizerItemType
@@ -29,10 +29,11 @@ namespace BetterBraveryRandomizerMod
 
     [BepInDependency("eradev.monstersanctuary.ModsMenu")]
     [BepInPlugin(ModGUID, ModName, ModVersion)]
-    public class BetterBraveryRandomizerMod : BaseUnityPlugin
+    public class BetterRandomizerMod : BaseUnityPlugin
     {
         string[] rareConsumables = { "Level Badge", "Skill Potion", "Level Badge 42", "Shift Stone", "Switch Stone", "Clear Stone", "Craft Box" };
-        
+        string[] passiveBlackList = {"Defense Focus", "Health Focus", "Mana Focus", "Ring Focus", "Crit Chance Focus", "Crit Damage Focus", "Stick Focus", 
+            "Critical Base", "Armory","Goblin Smith","Weaponry","Aegis Chord","Patron Chord", "Power Chord", "Support Chord", "Gold Sense", "Glitter"};
 
         private string familiarName = "";
 
@@ -40,9 +41,10 @@ namespace BetterBraveryRandomizerMod
         private List<GameObject> relicsList;
         private BaseItem crystalShard;
 
+        private BaseItem fastTravelItem;
 
-        public const string ModGUID = "tub.BetterBraveryRandomizer";
-        public const string ModName = "BetterBraveryRandomizer";
+        public const string ModGUID = "tub.BetterRandomizer";
+        public const string ModName = "BetterRandomizer";
         public const string ModVersion = "0.1.0";
 
         private bool isFirstSpawn = true;
@@ -51,8 +53,10 @@ namespace BetterBraveryRandomizerMod
         private ConfigEntry<bool> randomizeChests;
         private ConfigEntry<bool> randomizeBattleRewards;
         private ConfigEntry<bool> randomizeSkills;
+        private ConfigEntry<bool> enemySkillsOverhaul;
         private ConfigEntry<bool> randomizeShiftSkills;
         private ConfigEntry<bool> replaceFamiliar;
+        private ConfigEntry<int> masterPassiveAmount;
         private ConfigEntry<bool> infiniteCrystalShard;
         private ConfigEntry<bool> fastTravelWithCrystalShard;
         private ConfigEntry<string> monsterBlacklist;
@@ -64,6 +68,7 @@ namespace BetterBraveryRandomizerMod
         private ConfigEntry<bool> earlierSkillTierUnlock;
         private ConfigEntry<bool> highestLevelEggs;
         private ConfigEntry<bool> startOnMaster;
+        private ConfigEntry<bool> expShare;
 
         private readonly System.Random rand = new System.Random();
 
@@ -74,7 +79,7 @@ namespace BetterBraveryRandomizerMod
         public static List<SkillTree> skillTrees = new List<SkillTree>();
 
 
-        public BetterBraveryRandomizerMod()
+        public BetterRandomizerMod()
         {
             //weights must add to 100
             commonItemTypeWeights.Add(RandomizerItemType.Equipment, 10);
@@ -83,14 +88,12 @@ namespace BetterBraveryRandomizerMod
             commonItemTypeWeights.Add(RandomizerItemType.CommonConsumable, 30);
             commonItemTypeWeights.Add(RandomizerItemType.Catalyst, 5);
 
-            rareItemTypeWeights.Add(RandomizerItemType.Equipment, 50);
+            rareItemTypeWeights.Add(RandomizerItemType.Equipment, 40);
             rareItemTypeWeights.Add(RandomizerItemType.Catalyst, 10);
             rareItemTypeWeights.Add(RandomizerItemType.RareConsumable, 10);
             rareItemTypeWeights.Add(RandomizerItemType.CommonConsumable, 10);
-            rareItemTypeWeights.Add(RandomizerItemType.Food, 10);
-            rareItemTypeWeights.Add(RandomizerItemType.Material, 10);
-            //rareItemTypeWeights.Add(RandomizerItemType.Material, 5);
-            //rareItemTypeWeights.Add(RandomizerItemType.Relic, 5);
+            rareItemTypeWeights.Add(RandomizerItemType.Food, 15);
+            rareItemTypeWeights.Add(RandomizerItemType.Material, 15);
 
             
 
@@ -101,17 +104,19 @@ namespace BetterBraveryRandomizerMod
             randomizeSkills = Config.Bind("General", "RandomizeSkills", true, "Enables randomization of skill trees and ultimates");
             randomizeShiftSkills = Config.Bind("General", "RandomizeShiftSkills", true, "Enables randomization of shift skills");
             replaceFamiliar = Config.Bind("General", "ReplaceFamiliar", true, "Replaces the familiar with a random monster when using bravery and permadeath");
+            enemySkillsOverhaul = Config.Bind("General", "EnemySkillsOverhaul", true, "Randomly chooses enemy passive skills from their skill tree for each battle");
             infiniteCrystalShard = Config.Bind("General", "InfiniteTeleportCrystals", true, "Gives you a crystal shard every time you open your inventory with 0 left");
             fastTravelWithCrystalShard = Config.Bind("General", "FastTravelWithCrystalShard", true, "Makes crystal shards let you choose a warp point to travel to");
             monsterBlacklist = Config.Bind("General", "MonsterBlacklist", "228,317,348,361,1879", "A list of monster IDs to exclude from wild encounters");
             itemBlacklist = Config.Bind("General", "ItemBlacklist", "1792,1793,1794,1795,1796,1797", "A list of item IDs to exclude from chests and rewards");
             levelsPerItemUpgrade = Config.Bind("General", "LevelsPerItemUpgrade", 8, "The levels required for upgraded equipment to drop (+1 equipment can drop at or above the given level, +2 at 2x the given level, etc)");
-            disableRespawns = Config.Bind("General", "DisableRespawns", true, "Stops encounters from respawning.");
+            disableRespawns = Config.Bind("General", "DisableRespawns", false, "Stops encounters from respawning.");
             freelyRespec = Config.Bind("General", "FreelyRespec", true, "Allows the player to freely respec all skills as if they were just learned");
             earlierSkillTierUnlock = Config.Bind("General", "EarlierSkillTierUnlock", true, "Unlocks new skills every 8 levels instead of 10");
             skillTierUnlockInterval = Config.Bind("General", "SkillTierUnlockInterval", 8, "The number of levels required per skill tier unlock when EarlierSkillTierUnlock is true");
             highestLevelEggs = Config.Bind("General", "HatchEggsAtHighestLevel", true, "Makes eggs hatch at the same level as your highest level monster");
-            startOnMaster = Config.Bind("General", "StartOnMasterDifficulty", true, "Makes new games automatically start on master difficulty");
+            startOnMaster = Config.Bind("General", "StartOnMasterDifficulty", false, "Makes new games automatically start on master difficulty");
+            expShare = Config.Bind("General", "ExpShare", true, "Shares exp with inactive and farm monsters.");
             
             
             
@@ -120,63 +125,71 @@ namespace BetterBraveryRandomizerMod
             ModsMenu.RegisterOptionsEvt += (_, _) =>
             {
                 ModsMenu.TryAddOption(
-                    "BBR",
-                    "Randomize Encounters",
-                    () => $"{randomizeEncounters.Value}",
-                    onValueChangeFunc: (direction) => randomizeEncounters.Value = !randomizeEncounters.Value,
-                    setDefaultValueFunc: () => randomizeEncounters.Value = true
-                    );
-                ModsMenu.TryAddOption(
-                    "BBR",
-                    "Randomize Chests",
-                    () => $"{randomizeChests.Value}",
-                    onValueChangeFunc: (direction) => randomizeChests.Value = !randomizeChests.Value,
-                    setDefaultValueFunc: () => randomizeChests.Value = true
-                    );
-                ModsMenu.TryAddOption(
-                    "BBR",
-                    "Randomize Battle Rewards",
-                    () => $"{randomizeBattleRewards.Value}",
-                    onValueChangeFunc: (direction) => randomizeBattleRewards.Value = !randomizeBattleRewards.Value,
-                    setDefaultValueFunc: () => randomizeBattleRewards.Value = true
-                    );
-                ModsMenu.TryAddOption(
-                    "BBR",
+                    "BRM",
                     "Randomize Skill Trees",
                     () => $"{randomizeSkills.Value}",
                     onValueChangeFunc: (direction) => randomizeSkills.Value = !randomizeSkills.Value,
                     setDefaultValueFunc: () => randomizeSkills.Value = true
                     );
                 ModsMenu.TryAddOption(
-                    "BBR",
+                    "BRM",
                     "Randomize Shift Skills",
                     () => $"{randomizeShiftSkills.Value}",
                     onValueChangeFunc: (direction) => randomizeShiftSkills.Value = !randomizeShiftSkills.Value,
                     setDefaultValueFunc: () => randomizeShiftSkills.Value = true
                     );
                 ModsMenu.TryAddOption(
-                    "BBR",
+                    "BRM",
+                    "Enemy Skills Overhaul",
+                    () => $"{enemySkillsOverhaul.Value}",
+                    onValueChangeFunc: (direction) => enemySkillsOverhaul.Value = !enemySkillsOverhaul.Value,
+                    setDefaultValueFunc: () => enemySkillsOverhaul.Value = true
+                    );
+                ModsMenu.TryAddOption(
+                    "BRM",
+                    "Randomize Encounters",
+                    () => $"{randomizeEncounters.Value}",
+                    onValueChangeFunc: (direction) => randomizeEncounters.Value = !randomizeEncounters.Value,
+                    setDefaultValueFunc: () => randomizeEncounters.Value = true
+                    );
+                ModsMenu.TryAddOption(
+                    "BRM",
+                    "Randomize Chests",
+                    () => $"{randomizeChests.Value}",
+                    onValueChangeFunc: (direction) => randomizeChests.Value = !randomizeChests.Value,
+                    setDefaultValueFunc: () => randomizeChests.Value = true
+                    );
+                ModsMenu.TryAddOption(
+                    "BRM",
+                    "Randomize Battle Rewards",
+                    () => $"{randomizeBattleRewards.Value}",
+                    onValueChangeFunc: (direction) => randomizeBattleRewards.Value = !randomizeBattleRewards.Value,
+                    setDefaultValueFunc: () => randomizeBattleRewards.Value = true
+                    );
+
+                ModsMenu.TryAddOption(
+                    "BRM",
                     "Replace Familiar",
                     () => $"{replaceFamiliar.Value}",
                     onValueChangeFunc: (direction) => replaceFamiliar.Value = !replaceFamiliar.Value,
                     setDefaultValueFunc: () => replaceFamiliar.Value = true
                     );
                 ModsMenu.TryAddOption(
-                    "BBR",
+                    "BRM",
                     "Infinite Crystal Shards",
                     () => $"{infiniteCrystalShard.Value}",
                     onValueChangeFunc: (direction) => infiniteCrystalShard.Value = !infiniteCrystalShard.Value,
                     setDefaultValueFunc: () => infiniteCrystalShard.Value = true
                     );
                 ModsMenu.TryAddOption(
-                    "BBR",
+                    "BRM",
                     "Fast Travel With Crystal Shards",
                     () => $"{fastTravelWithCrystalShard.Value}",
                     onValueChangeFunc: (direction) => fastTravelWithCrystalShard.Value = !fastTravelWithCrystalShard.Value,
                     setDefaultValueFunc: () => fastTravelWithCrystalShard.Value = true
                     );
                 ModsMenu.TryAddOption(
-                    "BBR",
+                    "BRM",
                     "Disable Respawns",
                     () => $"{disableRespawns.Value}",
                     onValueChangeFunc: (direction) => {
@@ -193,38 +206,45 @@ namespace BetterBraveryRandomizerMod
                         }
                     },
                     setDefaultValueFunc: () => { 
-                        disableRespawns.Value = true;
-                        ProgressManager.MaxSolvedEncounter = 5000;
-                        ProgressManager.MaxRecentEncounters = 5000;
+                        disableRespawns.Value = false;
+                        ProgressManager.MaxSolvedEncounter = 3;
+                        ProgressManager.MaxRecentEncounters = 25;
                     }
                     );
                 ModsMenu.TryAddOption(
-                    "BBR",
+                    "BRM",
                     "Freely Respec",
                     () => $"{freelyRespec.Value}",
                     onValueChangeFunc: (direction) => freelyRespec.Value = !freelyRespec.Value,
                     setDefaultValueFunc: () => freelyRespec.Value = true
                     );
                 ModsMenu.TryAddOption(
-                    "BBR",
+                    "BRM",
                     "Earlier Skill Unlocks",
                     () => $"{earlierSkillTierUnlock.Value}",
                     onValueChangeFunc: (direction) => earlierSkillTierUnlock.Value = !earlierSkillTierUnlock.Value,
                     setDefaultValueFunc: () => earlierSkillTierUnlock.Value = true
                     );
                 ModsMenu.TryAddOption(
-                     "BBR",
+                     "BRM",
                      "Hatch Eggs at Highest Level",
                      () => $"{highestLevelEggs.Value}",
                      onValueChangeFunc: (direction) => highestLevelEggs.Value = !highestLevelEggs.Value,
                      setDefaultValueFunc: () => highestLevelEggs.Value = true
                      );
                 ModsMenu.TryAddOption(
-                     "BBR",
+                     "BRM",
                      "Start on Master Difficulty",
                      () => $"{startOnMaster.Value}",
                      onValueChangeFunc: (direction) => startOnMaster.Value = !startOnMaster.Value,
-                     setDefaultValueFunc: () => startOnMaster.Value = true
+                     setDefaultValueFunc: () => startOnMaster.Value = false
+                     );
+                ModsMenu.TryAddOption(
+                     "BRM",
+                     "Exp Share",
+                     () => $"{expShare.Value}",
+                     onValueChangeFunc: (direction) => expShare.Value = !expShare.Value,
+                     setDefaultValueFunc: () => expShare.Value = true
                      );
             };
 
@@ -246,8 +266,6 @@ namespace BetterBraveryRandomizerMod
             referenceables.Add("skills.passive.tier4", new List<GameObject>());
             referenceables.Add("skills.passive.tier5", new List<GameObject>());
             referenceables.Add("monsters.regular", new List<GameObject>());
-            referenceables.Add("monsters.champion", new List<GameObject>());
-            referenceables.Add("monsters.familiar", new List<GameObject>());
             referenceables.Add("loot", new List<GameObject>());
 
             On.MonsterEncounter.Start += MonsterEncounter_Start;
@@ -263,10 +281,12 @@ namespace BetterBraveryRandomizerMod
             On.CrystalShard.Use += CrystalShard_Use;
             On.MapMenu.ConfirmTeleporting += MapMenu_ConfirmTeleporting;
             On.SelectionView.SetTarget += SelectionView_SetTarget;
+            On.MapMenu.Open += MapMenu_Open;
 
 
             On.GameModeManager.LoadGame += GameModeManager_LoadGame;
             On.GameController.InitPlayerStartSetup += GameController_InitPlayerStartSetup;
+            On.SkillManager.LearnAISkills += SkillManager_LearnAISkills;
 
 
             On.ProgressManager.ResetRecentlySolvedEncounters += ProgressManager_ResetRecentlySolvedEncounters;
@@ -278,8 +298,14 @@ namespace BetterBraveryRandomizerMod
             On.SkillManager.LearnActiveFromSavegame += SkillManager_LearnActiveFromSavegame;
             On.SkillManager.LearnPassiveFromSavegame += SkillManager_LearnPassiveFromSavegame;
             On.SkillMenu.TryToLearnSkill += SkillMenu_TryToLearnSkill;
+            On.ExpScreen.StartExpScreen += ExpScreen_StartExpScreen;
+
+
+            On.ButtonView.GetSpriteIDMapForGUID += ButtonView_GetSpriteIDMapForGUID;
         }
 
+        
+         
         private void InventoryMenu_Open(On.InventoryMenu.orig_Open orig, InventoryMenu self, InventoryMenu.EOpenType openType, bool openedItself)
         {
             if (infiniteCrystalShard.Value)
@@ -323,6 +349,7 @@ namespace BetterBraveryRandomizerMod
             }
             if (IngameMenuController.Instance.Map.teleports.Count != 0)
             {
+                fastTravelItem = self;
                 PopupController.Instance.ShowRequest(self.GetName(), Utils.LOCA("Use the Crystal Shard to fast travel?"), ItemFastTravel, self.CancelOpen);
             }
             else
@@ -339,6 +366,11 @@ namespace BetterBraveryRandomizerMod
             GameStateManager.Instance.SetState(GameStateManager.GameStates.IngameMenu);
             UIController.Instance.Minimap.Hide();
             UIController.Instance.IngameMenu.Map.Open(MapMenu.EOpenType.Teleporting);
+            if (fastTravelItem != null)
+            {
+                PlayerController.Instance.Inventory.RemoveItem(fastTravelItem);
+                fastTravelItem = null;
+            }
         }
 
         private void MapMenu_ConfirmTeleporting(On.MapMenu.orig_ConfirmTeleporting orig, MapMenu self, TeleportSelectable teleport)
@@ -353,6 +385,61 @@ namespace BetterBraveryRandomizerMod
             GameController.Instance.StartSceneChange(teleport.MinimapEntry.MapData.SceneName, PlayerController.Instance.PlayerPosition, GameController.SceneChangeType.Teleport, 1.8f);
         }
     
+        private void MapMenu_Open(On.MapMenu.orig_Open orig, MapMenu self, MapMenu.EOpenType openType)
+        {
+            if (!fastTravelWithCrystalShard.Value || openType != MapMenu.EOpenType.Teleporting)
+            {
+                orig(self, openType);
+                return;
+            }
+
+            base.gameObject.SetActive(value: true);
+            self.OpeningAnim.Open();
+            self.isOpen = true;
+            self.openType = openType;
+            UIController.Instance.AreaTitle.Hide();
+            PlayerController.Instance.OpenMenu(self);
+            self.UpdateMapMarkerButton(isDelete: false);
+            self.MapMarkerButton.SetActive(openType != MapMenu.EOpenType.Teleporting);
+            self.isSelectingTiles = false;
+            self.MarkerTooltip.SetActive(value: false);
+            ColorTween.StartTween(self.PlayerDot.gameObject, new Color(0.5f, 0.5f, 0.5f, 0.25f), new Color(0.5f, 0.5f, 0.5f, 0.75f), 1f, ColorTween.Type.PulseEndless);
+            Vector2 vector = PlayerController.Instance.Minimap.PlayerPosition + PlayerController.Instance.Minimap.CurrentEntry.Position;
+            self.PlayerDot.transform.localPosition = new Vector3(vector.x * self.TileSize.x, vector.y * self.TileSize.y, -1f);
+            self.InitMapTiles();
+            if (openType == MapMenu.EOpenType.Teleporting)
+            {
+                foreach (TeleportSelectable teleport in self.teleports)
+                {
+                    if (teleport.MinimapEntry == PlayerController.Instance.Minimap.CurrentEntry && teleport.MinimapEntry.MapData.TeleporterPos.x == PlayerController.Instance.Minimap.PlayerPosition.x && teleport.MinimapEntry.MapData.TeleporterPos.y == PlayerController.Instance.Minimap.PlayerPosition.y)
+                    {
+                        self.StartTeleport = teleport;
+                        break;
+                    }
+                }
+                if (self.StartTeleport == null)
+                {
+                    self.StartTeleport = self.teleports[0];
+                }
+                self.SelectNewTeleport(self.StartTeleport, animate: false);
+            }
+            else
+            {
+                self.selectionView.SetEnabled(enabled: false);
+                self.SetScrollXOffset(self.PlayerDot.transform.localPosition.x);
+                self.SetScrollYOffset(self.PlayerDot.transform.localPosition.y);
+                if (openType == MapMenu.EOpenType.Standalone)
+                {
+                    GameStateManager.Instance.SetState(GameStateManager.GameStates.IngameMenu);
+                }
+            }
+            self.actualXOffset = self.scrollXOffset;
+            self.actualYOffset = self.scrollYOffset;
+            self.UpdateArrows();
+            self.UpdateRootPosition();
+            self.GetAllAreas();
+        }
+
         private void SelectionView_SetTarget(On.SelectionView.orig_SetTarget orig, SelectionView self, ISelectionViewSelectable target, bool animate)
         {
             if (target == null)
@@ -368,6 +455,39 @@ namespace BetterBraveryRandomizerMod
             if (startOnMaster.Value)
             {
                 self.Difficulty = EDifficulty.Master;
+            }
+        }
+
+        public void ExpScreen_StartExpScreen(On.ExpScreen.orig_StartExpScreen orig,  ExpScreen self)
+        {
+            orig(self);
+
+            int exp = 0;
+            foreach (Monster monster in GameController.Instance.Combat.Enemies)
+            {
+                exp += monster.GetExpReward(-1);
+            }
+            foreach (Monster monster2 in GameController.Instance.Combat.DeadEnemies)
+            {
+                exp += monster2.GetExpReward(-1);
+            }
+            if (expShare.Value)
+            {
+                foreach (Monster monster in PlayerController.Instance.Monsters.Inactive)
+                {
+                    if (monster.Level < GameController.LevelCap && monster.OriginalLevel == 0)
+                    {
+                        monster.AddExp(exp);
+                    }
+                }
+                foreach (Monster monster in PlayerController.Instance.Monsters.FarmMonsters)
+                {
+                    if (monster.Level < GameController.LevelCap && monster.OriginalLevel == 0)
+                    {
+                        monster.AddExp(exp);
+                    }
+
+                }
             }
         }
 
@@ -593,8 +713,8 @@ namespace BetterBraveryRandomizerMod
 
         public void HandleReferenceModification(int seed)
         {
-            Debug.Log($"Previous seed: {UnityEngine.Random.state}");
             UnityEngine.Random.InitState(seed);
+            Debug.Log("Running randomizer with seed: " + seed);
             Debug.Log("Random number: " + UnityEngine.Random.Range(0, 100000));
             if (isFirstSpawn)
             {
@@ -710,21 +830,6 @@ namespace BetterBraveryRandomizerMod
                                         }
                                     }
                                 });
-/*                                if (gameObject.GetComponent<SkillManager>().ChampionSkills.Any() && gameObject.GetComponent<SkillManager>().GetChampionPassive() != null)
-                                {
-                                    if (gameObject.GetComponent<Monster>().IsSpectralFamiliar)
-                                    {
-                                        referenceables["monsters.familiar"].Add(gameObject);
-                                    }
-                                    else
-                                    {
-                                        referenceables["monsters.regular"].Add(gameObject);
-                                    }
-                                }
-                                else
-                                {
-                                    referenceables["monsters.regular"].Add(gameObject);
-                                }*/
                                 referenceables["monsters.regular"].Add(gameObject);
                             }
                         }
@@ -740,24 +845,78 @@ namespace BetterBraveryRandomizerMod
                 //randomizeMonsterChampionSkills(monster);
                 addLootIfMissing(monster);
             });
-            referenceables["monsters.champion"].ForEach(delegate (GameObject monster)
-            {
-                randomizeMonsterUltimates(monster);
-                randomizeMonsterSkillTrees(monster);
-                randomizeMonsterShiftSkills(monster);
-                //randomizeMonsterChampionSkills(monster);
-                addLootIfMissing(monster);
-            });
-            referenceables["monsters.familiar"].ForEach(delegate (GameObject monster)
-            {
-                randomizeMonsterUltimates(monster);
-                randomizeMonsterSkillTrees(monster);
-                randomizeMonsterShiftSkills(monster);
-                //randomizeMonsterChampionSkills(monster);
-                addLootIfMissing(monster);
-            });
-            Debug.Log("Running randomizer with seed: " + seed);
+            
             Debug.Log("Random number: " + UnityEngine.Random.Range(0, 100000));
+
+        }
+
+        public int GetAIPassiveAmount(int level)
+        {
+            if (PlayerController.Instance.Difficulty == EDifficulty.Master)
+            {
+                return (int)(level*(2f/3f))+2;
+            }
+            return (int)(level/2f);
+        }
+
+        public void SkillManager_LearnAISkills(On.SkillManager.orig_LearnAISkills orig, SkillManager self)
+        {
+            if (!enemySkillsOverhaul.Value)
+            {
+                orig(self);
+                return;
+            }
+            randomizeAIPassives(self);
+        }
+
+        public void randomizeAIPassives(SkillManager skillManager)
+        {
+            Debug.Log($"Randomizing AI passives for {skillManager.monster.Name}");
+            skillManager.MasterAISkills.Clear();
+            int level = skillManager.monster.Level;
+            int passiveCount = GetAIPassiveAmount(level);
+
+            int maxAllowedTier = Math.Min(4,GetMaxAllowedTierByLevel(level));
+            if (skillManager.SkillTrees != null)
+            {
+                skillManager.AISkills.Clear();
+                SkillTree[] skillTrees = skillManager.SkillTrees;
+                List<SkillTreeEntry> learnableSkills = new List<SkillTreeEntry>();
+                foreach (SkillTree skillTree in skillTrees)
+                {
+                    if (skillTree == null) 
+                    {
+                        continue;
+                    }
+                    for (int i = 0; i < 5; i++)
+                    {
+                        if (i > maxAllowedTier)
+                        {
+                            continue;
+                        }
+                        List<SkillTreeEntry> skillsByTier = skillTree.GetSkillsByTier(i);
+                        foreach (SkillTreeEntry skill in  skillsByTier)
+                        {
+                            if (skill.Skill is PassiveSkill && !passiveBlackList.Contains(skill.Skill.Name) && !skill.Learned)
+                            {
+                                learnableSkills.Add(skill);
+                            }
+                        }
+                    }
+                }
+
+                for (int i = 0; i < passiveCount; i++)
+                {
+                    if (learnableSkills.Count == 0)
+                    {
+                        break;
+                    }
+                    SkillTreeEntry skill = learnableSkills[rand.Next(0, learnableSkills.Count)];
+                    Debug.Log($"Giving passive skill '{skill.Skill.Name}' to {skillManager.monster.Name}");
+                    skillManager.LearnSkill(skill.Skill.gameObject);
+                    learnableSkills.Remove(skill);
+                }
+            }
         }
 
         public void addLootIfMissing(GameObject monster)
@@ -1199,6 +1358,12 @@ namespace BetterBraveryRandomizerMod
             return skillTierUnlockInterval.Value * (tier - 1);
         }
 
+        private int GetMaxAllowedTierByLevel(int level)
+        {
+            int interval = earlierSkillTierUnlock.Value ? skillTierUnlockInterval.Value : 10;
+            return Math.Min((int)Mathf.Floor(level / interval)+1 , 5);
+        }
+
         private int SkillTreeIcon_GetRequiredLevel(On.SkillTreeIcon.orig_GetRequiredLevel orig, SkillTreeIcon self)
         {
             return GetCustomRequiredLevel(self.SkillTreeView.Tier);
@@ -1316,6 +1481,22 @@ namespace BetterBraveryRandomizerMod
             return orig(self);
         }
 
+
+        //overwriting this function to remove annoying unity log messages
+        private Dictionary<string, string> ButtonView_GetSpriteIDMapForGUID(On.ButtonView.orig_GetSpriteIDMapForGUID orig, ButtonView self, Guid controllerGUID)
+        {
+            if (controllerGUID == ButtonView.s_DualShock4ControllerGUID || controllerGUID == ButtonView.s_DualShock3ControllerGUID || controllerGUID == ButtonView.s_DualShock2ControllerGUID || controllerGUID == ButtonView.s_DualSenseControllerGUID)
+            {
+                return ButtonView.templateNameToSpriteMap_PlayStation;
+            }
+            if (controllerGUID == ButtonView.s_SwitchProControllerGUID)
+            {
+                return ButtonView.templateNameToSpriteMap_Switch;
+            }
+            return ButtonView.templateNameToSpriteMap_Xbox;
+        }
+    
+    
     }
 }
 
