@@ -537,7 +537,9 @@ namespace BetterRandomizerMod
                     {
                         if (self.CheckEggReplacement(champion.RewardsRare[j], ref gold))
                         {
-                            self.AddRewardItem(self.rareRewards, GetRandomItem(true));
+                            BaseItem item = champion.RewardsRare[j].GetComponent<BaseItem>();
+                            ReplaceItemIfNotEgg(ref item);
+                            self.AddRewardItem(self.rareRewards, item);
                         }
                         //ProgressManager.Instance.ReceiveItemFromMonster(champion, champion.RewardsRare[j].GetComponent<BaseItem>());
                     }
@@ -575,7 +577,9 @@ namespace BetterRandomizerMod
                 {
                     if (self.CheckEggReplacement(champion2.RewardsRare[l], ref gold))
                     {
-                        self.AddRewardItem(self.rareRewards, GetRandomItem(true).GetComponent<BaseItem>());
+                        BaseItem item = champion2.RewardsRare[l].GetComponent<BaseItem>();
+                        ReplaceItemIfNotEgg(ref item);
+                        self.AddRewardItem(self.rareRewards, item);
                     }
                     //ProgressManager.Instance.ReceiveItemFromMonster(champion2, champion2.RewardsRare[l].GetComponent<BaseItem>());
                 }
@@ -612,11 +616,24 @@ namespace BetterRandomizerMod
                     }
                     if (!flag)
                     {
-                        self.AddRewardItem(self.rareRewards, GetRandomItem(true));
+                        BaseItem item = null;
+                        if (self.CurrentEncounter.EncounterType == EEncounterType.GuaranteedEggDrop)
+                        {
+                            item = self.Enemies[rand.Next(0, self.Enemies.Count)].GetEggReward();
+                        }
+                        else
+                        {
+                            item = self.GetRandomReward(true);
+                            ReplaceItemIfNotEgg(ref item);
+                        }
+                        self.AddRewardItem(self.rareRewards, item);
                     }
                     if (UnityEngine.Random.Range(0f, 1f) < self.CombatResult.DoubleRareLootChance && PlayerController.Instance.Monsters.Active.Count > 2)
                     {
-                        self.AddRewardItem(self.rareRewards, GetRandomItem(true));
+                        BaseItem item = null;
+                        item = self.GetRandomReward(true, self.rareRewards[0].Item);
+                        ReplaceItemIfNotEgg(ref item);
+                        self.AddRewardItem(self.rareRewards, item);
                     }
                 }
                 int num5 = ((!(UnityEngine.Random.Range(0f, 1f) < self.CombatResult.DoubleCommonLootChance)) ? 1 : 2);
@@ -641,6 +658,18 @@ namespace BetterRandomizerMod
             PopupController.Instance.ShowRewards(self.commonRewards, self.rareRewards, gold, self.combatUi.ResultScreen.Close);
             self.rareRewards.Clear();
             self.commonRewards.Clear();
+        }
+
+        private void ReplaceItemIfNotEgg(ref BaseItem item)
+        {
+            if (item is Egg && !GameModeManager.Instance.BraveryMode)
+            {
+                return; 
+            }
+            else
+            {
+                item = GetRandomItem(true);
+            }
         }
 
         private void GameModeManager_DetermineBraveryStartMonsters(On.GameModeManager.orig_DetermineBraveryStartMonsters orig, GameModeManager self)
@@ -845,7 +874,6 @@ namespace BetterRandomizerMod
                 randomizeMonsterUltimates(monster);
                 randomizeMonsterSkillTrees(monster);
                 randomizeMonsterShiftSkills(monster);
-                //randomizeMonsterChampionSkills(monster);
             });
             
             Debug.Log("Random number: " + UnityEngine.Random.Range(0, 100000));
