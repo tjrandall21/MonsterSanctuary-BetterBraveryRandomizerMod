@@ -1,6 +1,6 @@
 # BetterRandomizerMod
 
-The definitive randomizer mod for monster sanctuary. 
+A better randomizer mod for monster sanctuary. 
 This mod combines the functionality of other randomizer mods while fixing issues they had and adding new features on top.
 
 In addition to randomizer features, I've included some QoL and other features aimed at improving the experience for randomized challenge runs. 
@@ -37,7 +37,8 @@ Chests and Encounters now give random loot. To avoid certain item types appearin
 
 #### Randomize Encounters
 
-Replaces every encounter with a team of 3 fully random monsters, this means instead of every blob in the base game getting replaced by the same monster, they are now all replaced by different monsters.
+Replaces every encounter with a team of 3 fully random monsters, this means instead of every blob in the base game getting replaced by the same monster, they are now all replaced by different monsters. 
+I recommend disabling this setting if you are not playing on bravery mode, as you will get an overwhelming amount of eggs early on and it will break progression.
 
 #### Replace Familiar
 
@@ -82,6 +83,8 @@ Eggs now hatch at the same level as your highest monster, instead of slightly be
 
 
 ### Credits
+
+##### Huge thanks to these mod creators, learning from their work is what allowed me to create this mod.
 
 Evaisa - Randomizer Extended Mod https://github.com/EvaisaGiac/MonsterSanctuaryRandomizer
 

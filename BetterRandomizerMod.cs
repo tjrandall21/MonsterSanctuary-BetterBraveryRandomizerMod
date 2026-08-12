@@ -1141,7 +1141,7 @@ namespace BetterRandomizerMod
             int highestLevel = PlayerController.Instance.Monsters.GetHighestLevel();
             for (int i = 1; i <= 5; i++)
             {
-                if (highestLevel < levelsPerItemUpgrade.Value)
+                if (highestLevel < levelsPerItemUpgrade.Value*i)
                 {
                     items = items.Where((GameObject x) => !x.GetComponent<BaseItem>().GetName().EndsWith($"+{i}")).ToList();
                 }
