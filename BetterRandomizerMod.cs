@@ -624,8 +624,8 @@ namespace BetterRandomizerMod
                         else
                         {
                             item = self.GetRandomReward(true);
-                            ReplaceItemIfNotEgg(ref item);
                         }
+                        ReplaceItemIfNotEgg(ref item);
                         self.AddRewardItem(self.rareRewards, item);
                     }
                     if (UnityEngine.Random.Range(0f, 1f) < self.CombatResult.DoubleRareLootChance && PlayerController.Instance.Monsters.Active.Count > 2)
