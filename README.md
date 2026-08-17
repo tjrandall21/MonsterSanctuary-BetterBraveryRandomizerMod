@@ -44,12 +44,25 @@ I recommend disabling this setting if you are not playing on bravery mode, as yo
 
 Replaces your starting familiar with a completely random monster. Because this works by putting your familiar into a "dead" state, it doesn't do anything unless both permadeath and bravery mode are selected.
 
-## Quality of Life / Misc Features
+
+## Other Features
 
 #### Start on Master Difficulty
 
 Makes new saves default to master difficulty. This is good for master permadeath challenge runs where you may be resetting often and can easily forget to set the difficulty.
 Disabled by default.
+
+#### Extra Difficulty Modes
+
+Adds three optional levels of increased difficulty (Brutal, Deadly, Masochist).
+**Using any of these modes will make the game extremely difficult, only use them if you are prepared to retry fights many times or reset repeatedly on permadeath.**
+
+Grants enemies extra passives from their skill tree, stacking with whatever passives they would learn normally.
+ - Brutal: Enemy monsters learn all passives from the first two tiers of their skill tree.
+ - Deadly: Enemy monsters learn all passives from the first three tiers of their skill tree.
+ - Masochist: Enemy monsters learn all passives from their entire skill tree.
+
+Has an option to exclude keeper battles from the added difficulty effects as they are already brutal enough on permadeath runs.
 
 #### Disable Respawns
 

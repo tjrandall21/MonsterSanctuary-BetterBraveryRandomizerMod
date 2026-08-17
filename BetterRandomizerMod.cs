@@ -27,6 +27,14 @@ namespace BetterRandomizerMod
         Relic
     }
 
+    public enum AddedDifficultyLevels
+    {
+        None,
+        Brutal,
+        Deadly,
+        Masochist
+    }
+
     [BepInDependency("eradev.monstersanctuary.ModsMenu")]
     [BepInPlugin(ModGUID, ModName, ModVersion)]
     public class BetterRandomizerMod : BaseUnityPlugin
@@ -45,7 +53,7 @@ namespace BetterRandomizerMod
 
         public const string ModGUID = "tub.BetterRandomizer";
         public const string ModName = "BetterRandomizer";
-        public const string ModVersion = "0.1.0";
+        public const string ModVersion = "1.1.0";
 
         private bool isFirstSpawn = true;
 
@@ -69,6 +77,8 @@ namespace BetterRandomizerMod
         private ConfigEntry<bool> highestLevelEggs;
         private ConfigEntry<bool> startOnMaster;
         private ConfigEntry<bool> expShare;
+        private ConfigEntry<AddedDifficultyLevels> extraDifficulty;
+        private ConfigEntry<bool> excludeKeepersFromDifficulty;
 
         private readonly System.Random rand = new System.Random();
 
@@ -117,6 +127,8 @@ namespace BetterRandomizerMod
             highestLevelEggs = Config.Bind("General", "HatchEggsAtHighestLevel", true, "Makes eggs hatch at the same level as your highest level monster");
             startOnMaster = Config.Bind("General", "StartOnMasterDifficulty", false, "Makes new games automatically start on master difficulty");
             expShare = Config.Bind("General", "ExpShare", true, "Shares exp with inactive and farm monsters.");
+            extraDifficulty = Config.Bind("General", "ExtraDifficulty", AddedDifficultyLevels.None, "Gives extra passives to each enemy, can be used on top of master to make the game significantly harder.");
+            excludeKeepersFromDifficulty = Config.Bind("General", "ExcludeKeepersFromDifficulty", true, "Can optionally exclude keepers battles from added difficulty buffs.");
             
             
             
@@ -238,6 +250,31 @@ namespace BetterRandomizerMod
                      () => $"{startOnMaster.Value}",
                      onValueChangeFunc: (direction) => startOnMaster.Value = !startOnMaster.Value,
                      setDefaultValueFunc: () => startOnMaster.Value = false
+                     );
+                ModsMenu.TryAddOption(
+                     "BRM",
+                     "Extra Difficulty",
+                     () => $"{extraDifficulty.Value.ToString()}",
+                     onValueChangeFunc: (direction) =>
+                     {
+                         int max = Enum.GetNames(typeof(AddedDifficultyLevels)).Length;
+                         int num = (int)extraDifficulty.Value + direction + max;
+                         extraDifficulty.Value = (AddedDifficultyLevels)(num%max);
+                     },
+                     setDefaultValueFunc: () => extraDifficulty.Value = AddedDifficultyLevels.None
+                     );
+                ModsMenu.TryAddOption(
+                     "BRM",
+                     "Exclude Keepers From Difficulty",
+                     () => $"{excludeKeepersFromDifficulty.Value}",
+                     onValueChangeFunc: (direction) => excludeKeepersFromDifficulty.Value = !excludeKeepersFromDifficulty.Value,
+                     determineDisabledFunc: () =>
+                     {
+                         if (extraDifficulty.Value != AddedDifficultyLevels.None)
+                            return false;
+                         return true;
+                     },
+                     setDefaultValueFunc: () => excludeKeepersFromDifficulty.Value = true
                      );
                 ModsMenu.TryAddOption(
                      "BRM",
@@ -894,9 +931,55 @@ namespace BetterRandomizerMod
             if (!enemySkillsOverhaul.Value)
             {
                 orig(self);
+            }
+            else
+            {
+                randomizeAIPassives(self);
+            }
+            if (self.monster.IsKeeperMonster && excludeKeepersFromDifficulty.Value)
+            {
                 return;
             }
-            randomizeAIPassives(self);
+            switch (extraDifficulty.Value)
+            {
+                case AddedDifficultyLevels.Masochist:
+                    learnSkillsUpToTier(self, 4);
+                    break;
+                case AddedDifficultyLevels.Deadly:
+                    learnSkillsUpToTier(self, 3);
+                    break;
+                case AddedDifficultyLevels.Brutal:
+                    learnSkillsUpToTier(self, 2);
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        public void learnSkillsUpToTier(SkillManager skillManager, int tier)
+        {
+            if (skillManager.SkillTrees != null)
+            {
+                SkillTree[] skillTrees = skillManager.SkillTrees;
+                foreach (SkillTree skillTree in skillTrees)
+                {
+                    if (skillTree == null)
+                    {
+                        continue;
+                    }
+                    for (int i = 0; i <= tier; i++)
+                    {
+                        List<SkillTreeEntry> skillsByTier = skillTree.GetSkillsByTier(i);
+                        foreach (SkillTreeEntry skill in skillsByTier)
+                        {
+                            if (skill.Skill is PassiveSkill && !passiveBlackList.Contains(skill.Skill.Name))
+                            {
+                                skillManager.LearnSkill(skill.Skill.gameObject);
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         public void randomizeAIPassives(SkillManager skillManager)
