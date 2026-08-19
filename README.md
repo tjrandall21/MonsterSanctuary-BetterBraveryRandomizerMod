@@ -40,10 +40,18 @@ Chests and Encounters now give random loot. To avoid certain item types appearin
 Replaces every encounter with a team of 3 fully random monsters, this means instead of every blob in the base game getting replaced by the same monster, they are now all replaced by different monsters. 
 I recommend disabling this setting if you are not playing on bravery mode, as you will get an overwhelming amount of eggs early on and it will break progression.
 
+#### Randomize Starting Items
+
+Can randomize or remove the default set of starting items. Has 4 different options.
+
+ - Default (Same as vanilla): 5 Small Potions and 2 Phoenix Tears.
+ - None: No starting items
+ - Random: Randomly selected items, you choose the amount (default 5).
+ - RandomRare: Same as Random, but with a higher chance of being equipment or rare consumables like shift stones or skill potions.
+
 #### Replace Familiar
 
 Replaces your starting familiar with a completely random monster. Because this works by putting your familiar into a "dead" state, it doesn't do anything unless both permadeath and bravery mode are selected.
-
 
 ## Other Features
 
@@ -93,6 +101,9 @@ Speeds up the skill progression slightly by unlocking new skill tiers every 8 le
 
 Eggs now hatch at the same level as your highest monster, instead of slightly behind.
 
+#### Free Warm Underwear
+
+No longer requires raw hide to get the warm underwear from the clothes maker. Useful to prevent situations where you can't progress due to getting unlucky with raw hide drops from the randomizer.
 
 
 ### Credits

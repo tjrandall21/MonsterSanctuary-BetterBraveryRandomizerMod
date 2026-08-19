@@ -35,6 +35,14 @@ namespace BetterRandomizerMod
         Masochist
     }
 
+    public enum StartingItemSetType
+    {
+        Default,
+        None,
+        Random,
+        RandomRare,
+    }
+
     [BepInDependency("eradev.monstersanctuary.ModsMenu")]
     [BepInPlugin(ModGUID, ModName, ModVersion)]
     public class BetterRandomizerMod : BaseUnityPlugin
@@ -79,6 +87,10 @@ namespace BetterRandomizerMod
         private ConfigEntry<bool> expShare;
         private ConfigEntry<AddedDifficultyLevels> extraDifficulty;
         private ConfigEntry<bool> excludeKeepersFromDifficulty;
+        private ConfigEntry<bool> freeWarmUnderwear;
+        private ConfigEntry<StartingItemSetType> startingItemSet;
+        private ConfigEntry<int> startingItemAmount;
+        
 
         private readonly System.Random rand = new System.Random();
 
@@ -129,6 +141,10 @@ namespace BetterRandomizerMod
             expShare = Config.Bind("General", "ExpShare", true, "Shares exp with inactive and farm monsters.");
             extraDifficulty = Config.Bind("General", "ExtraDifficulty", AddedDifficultyLevels.None, "Gives extra passives to each enemy, can be used on top of master to make the game significantly harder.");
             excludeKeepersFromDifficulty = Config.Bind("General", "ExcludeKeepersFromDifficulty", true, "Can optionally exclude keepers battles from added difficulty buffs.");
+            freeWarmUnderwear = Config.Bind("General", "FreeWarmUnderwear", true, "No longer requires Raw Hide to recieve warm underwear from the Clothes Maker.");
+            startingItemSet = Config.Bind("General", "StartingItemSet", StartingItemSetType.Default, "Can replace or remove the starting items with random items");
+            startingItemAmount = Config.Bind("General", "Starting Item Amount", 5, "The amount of items given when using one of the random options with StartingItemSet");
+
             
             
             
@@ -178,7 +194,31 @@ namespace BetterRandomizerMod
                     onValueChangeFunc: (direction) => randomizeBattleRewards.Value = !randomizeBattleRewards.Value,
                     setDefaultValueFunc: () => randomizeBattleRewards.Value = true
                     );
-
+                ModsMenu.TryAddOption(
+                    "BRM",
+                    "Starting Item Set",
+                    () => $"{startingItemSet.Value.ToString()}",
+                    onValueChangeFunc: (direction) =>
+                    {
+                        int max = Enum.GetNames(typeof(StartingItemSetType)).Length;
+                        int num = (int)startingItemSet.Value + direction + max;
+                        startingItemSet.Value = (StartingItemSetType)(num % max);
+                    },
+                    setDefaultValueFunc: () => startingItemSet.Value = StartingItemSetType.Default
+                    );
+                ModsMenu.TryAddOption(
+                    "BRM",
+                    "Starting Item Amount",
+                    () => $"{startingItemAmount.Value}",
+                    onValueChangeFunc: (direction) => startingItemAmount.Value = Mathf.Clamp(startingItemAmount.Value + direction, 0, 999),
+                    determineDisabledFunc: () =>
+                    {
+                        if (startingItemSet.Value == StartingItemSetType.Random || startingItemSet.Value == StartingItemSetType.RandomRare)
+                            return false;
+                        return true;
+                    },
+                    setDefaultValueFunc: () => startingItemAmount.Value = 5
+                    );
                 ModsMenu.TryAddOption(
                     "BRM",
                     "Replace Familiar",
@@ -283,6 +323,15 @@ namespace BetterRandomizerMod
                      onValueChangeFunc: (direction) => expShare.Value = !expShare.Value,
                      setDefaultValueFunc: () => expShare.Value = true
                      );
+                ModsMenu.TryAddOption(
+                     "BRM",
+                     "Free Warm Underwear",
+                     () => $"{freeWarmUnderwear.Value}",
+                     onValueChangeFunc: (direction) => freeWarmUnderwear.Value = !freeWarmUnderwear.Value,
+                     setDefaultValueFunc: () => freeWarmUnderwear.Value = true
+                     );
+
+
             };
 
             referenceables.Add("skills.ultimate", new List<GameObject>());
@@ -336,6 +385,11 @@ namespace BetterRandomizerMod
             On.SkillManager.LearnPassiveFromSavegame += SkillManager_LearnPassiveFromSavegame;
             On.SkillMenu.TryToLearnSkill += SkillMenu_TryToLearnSkill;
             On.ExpScreen.StartExpScreen += ExpScreen_StartExpScreen;
+
+            On.ItemCondition.EvaluateCondition += ItemCondition_EvaluateCondition;
+            On.RemoveItemAction.StartNode += RemoveItemAction_StartNode;
+
+            On.InventoryManager.InitStartSetup += InventoryManager_InitStartSetup;
 
 
             On.ButtonView.GetSpriteIDMapForGUID += ButtonView_GetSpriteIDMapForGUID;
@@ -956,6 +1010,8 @@ namespace BetterRandomizerMod
             }
         }
 
+
+
         public void learnSkillsUpToTier(SkillManager skillManager, int tier)
         {
             if (skillManager.SkillTrees != null)
@@ -1561,6 +1617,62 @@ namespace BetterRandomizerMod
             return orig(self);
         }
 
+        public bool ItemCondition_EvaluateCondition(On.ItemCondition.orig_EvaluateCondition orig, ItemCondition self)
+        {
+            BaseItem item = self.Item.GetComponent<BaseItem>();
+
+            if (item != null && item.Name == "Raw Hide" && freeWarmUnderwear.Value)
+            {
+                return true;
+            }
+            return orig(self);
+        }
+
+        public void RemoveItemAction_StartNode(On.RemoveItemAction.orig_StartNode orig, RemoveItemAction self, ScriptImpulse impulse)
+        {
+            BaseItem item = self.Item.GetComponent<BaseItem>();
+            if (item != null && item.Name == "Raw Hide" && freeWarmUnderwear.Value)
+            {
+                self.Finish();
+            }
+            else
+            {
+                orig(self, impulse);
+            }
+        }
+
+        public void InventoryManager_InitStartSetup(On.InventoryManager.orig_InitStartSetup orig, InventoryManager self)
+        {
+            switch (startingItemSet.Value)
+            {
+                case StartingItemSetType.None:
+                    GameObject costume = self.StartingItems[7];
+                    self.StartingItems.Clear();
+                    self.StartingItems.Add(costume);
+                    break;
+                case StartingItemSetType.Random:
+                    GameObject costume2 = self.StartingItems[7];
+                    self.StartingItems.Clear();
+                    self.StartingItems.Add(costume2);
+                    for (int i = 0; i < startingItemAmount.Value; i++)
+                    {
+                        self.AddItem(GetRandomItem());
+                    }
+                    break;
+                case StartingItemSetType.RandomRare:
+                    GameObject costume3 = self.StartingItems[7];
+                    self.StartingItems.Clear();
+                    self.StartingItems.Add(costume3);
+                    for (int i = 0; i < startingItemAmount.Value; i++)
+                    {
+                        self.AddItem(GetRandomItem(true));
+                    }
+                    break;
+                default:
+                    break;
+            }
+            orig(self);
+        }
 
         //overwriting this function to remove annoying unity log messages
         private Dictionary<string, string> ButtonView_GetSpriteIDMapForGUID(On.ButtonView.orig_GetSpriteIDMapForGUID orig, ButtonView self, Guid controllerGUID)
