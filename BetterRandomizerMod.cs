@@ -1646,27 +1646,27 @@ namespace BetterRandomizerMod
             switch (startingItemSet.Value)
             {
                 case StartingItemSetType.None:
-                    GameObject costume = self.StartingItems[7];
+                    GameObject costume = self.StartingItems.Last();
                     self.StartingItems.Clear();
                     self.StartingItems.Add(costume);
                     break;
                 case StartingItemSetType.Random:
-                    GameObject costume2 = self.StartingItems[7];
+                    GameObject costume2 = self.StartingItems.Last();
                     self.StartingItems.Clear();
-                    self.StartingItems.Add(costume2);
                     for (int i = 0; i < startingItemAmount.Value; i++)
                     {
                         self.AddItem(GetRandomItem());
                     }
+                    self.StartingItems.Add(costume2);
                     break;
                 case StartingItemSetType.RandomRare:
-                    GameObject costume3 = self.StartingItems[7];
+                    GameObject costume3 = self.StartingItems.Last();
                     self.StartingItems.Clear();
-                    self.StartingItems.Add(costume3);
                     for (int i = 0; i < startingItemAmount.Value; i++)
                     {
                         self.AddItem(GetRandomItem(true));
                     }
+                    self.StartingItems.Add(costume3);
                     break;
                 default:
                     break;
