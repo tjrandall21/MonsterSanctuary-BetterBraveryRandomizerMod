@@ -90,6 +90,7 @@ namespace BetterRandomizerMod
         private ConfigEntry<bool> freeWarmUnderwear;
         private ConfigEntry<StartingItemSetType> startingItemSet;
         private ConfigEntry<int> startingItemAmount;
+        private ConfigEntry<bool> hideLockedSkills;
         
 
         private readonly System.Random rand = new System.Random();
@@ -144,10 +145,12 @@ namespace BetterRandomizerMod
             freeWarmUnderwear = Config.Bind("General", "FreeWarmUnderwear", true, "No longer requires Raw Hide to recieve warm underwear from the Clothes Maker.");
             startingItemSet = Config.Bind("General", "StartingItemSet", StartingItemSetType.Default, "Can replace or remove the starting items with random items");
             startingItemAmount = Config.Bind("General", "Starting Item Amount", 5, "The amount of items given when using one of the random options with StartingItemSet");
+            hideLockedSkills = Config.Bind("General", "Hide Locked Skills", false, "Hides skill icons when your level is too low to access them.");
 
-            
-            
-            
+
+
+
+
 
 
             ModsMenu.RegisterOptionsEvt += (_, _) =>
@@ -330,7 +333,13 @@ namespace BetterRandomizerMod
                      onValueChangeFunc: (direction) => freeWarmUnderwear.Value = !freeWarmUnderwear.Value,
                      setDefaultValueFunc: () => freeWarmUnderwear.Value = true
                      );
-
+                ModsMenu.TryAddOption(
+                     "BRM",
+                     "Hide Locked Skills",
+                     () => $"{hideLockedSkills.Value}",
+                     onValueChangeFunc: (direction) => hideLockedSkills.Value = !hideLockedSkills.Value,
+                     setDefaultValueFunc: () => hideLockedSkills.Value = false
+                     );
 
             };
 
@@ -391,6 +400,8 @@ namespace BetterRandomizerMod
 
             On.InventoryManager.InitStartSetup += InventoryManager_InitStartSetup;
 
+            On.SkillTreeIcon.SetSkill += SkillTreeIcon_SetSkill;
+            On.SkillMenu.SelectSkill += SkillMenu_SelectSkill;
 
             On.ButtonView.GetSpriteIDMapForGUID += ButtonView_GetSpriteIDMapForGUID;
         }
@@ -1672,6 +1683,46 @@ namespace BetterRandomizerMod
                     break;
             }
             orig(self);
+        }
+
+        public void SkillTreeIcon_SetSkill(On.SkillTreeIcon.orig_SetSkill orig, SkillTreeIcon self, SkillTreeView skillTreeView, SkillTreeEntry skill, int tier, bool hasLowerConnector, bool isLearnable)
+        {
+            orig(self, skillTreeView, skill, tier, hasLowerConnector, isLearnable);
+            if (GetMaxAllowedTierByLevel(skillTreeView.Monster.Level) < tier && hideLockedSkills.Value)
+            {
+                self.Icon.SetSprite("icon_Question");
+            }
+        }
+
+        public void SkillMenu_SelectSkill(On.SkillMenu.orig_SelectSkill orig, SkillMenu self, ISelectionViewSelectable skill, bool animate)
+        {
+            ISelectionViewSelectable currentSelected = self.CurrentSelected;
+            self.CurrentSelected = skill;
+            self.selectionView.SetTarget(self.CurrentSelected, animate);
+            self.selectionView.ResetAnim();
+            if (currentSelected != null && currentSelected is SkillTreeIcon)
+            {
+                ((SkillTreeIcon)currentSelected).UpdateColor();
+            }
+            if (skill is SkillTreeIcon)
+            {
+                if (((SkillTreeIcon)skill).GetRequiredLevel() <= ((SkillTreeIcon)skill).SkillTreeView.Monster.Level || !hideLockedSkills.Value)
+                {
+                    self.Tooltip.Open(((SkillTreeIcon)skill).Skill.Skill, self.monster);
+                }
+                else
+                {
+                    self.Tooltip.Close();
+                }
+            }
+            else if (skill is UltimateIcon)
+            {
+                self.Tooltip.Open(((UltimateIcon)skill).Skill, self.monster);
+            }
+            else
+            {
+                self.Tooltip.Open(((BaseSkillIcon)skill).Skill, self.monster);
+            }
         }
 
         //overwriting this function to remove annoying unity log messages
